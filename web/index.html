@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Linux File Permission Sandbox — Interactive chmod, chown &amp; umask Lab</title>
+  <meta
+    name="description"
+    content="Interactive Linux file permission sandbox to practice chmod, chown, chgrp, umask, ls -l, and special bits (SUID, SGID, Sticky Bit) with live visual feedback and guided challenges."
+  />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand">
+        <span class="brand-prompt" aria-hidden="true">$</span>
+        <div>
+          <h1>Linux File Permission Sandbox</h1>
+          <p class="subtitle">Interactive <code>chmod</code>, <code>chown</code>, <code>umask</code> &amp; special bits lab</p>
+        </div>
+      </div>
+      <nav class="header-actions" aria-label="Sandbox navigation">
+        <div class="view-tabs" role="tablist" aria-label="Workspace views">
+          <button id="tab-lab" class="tab-btn active" role="tab" aria-selected="true" aria-controls="panel-lab">
+            Sandbox Lab
+          </button>
+          <button id="tab-challenges" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-challenges">
+            Challenges <span id="challenge-badge" class="badge">0/8</span>
+          </button>
+          <button id="tab-reference" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-reference">
+            Cheat Sheet
+          </button>
+        </div>
+        <button id="btn-reset-all" class="btn btn-ghost" title="Reset virtual filesystem and progress">
+          Reset Sandbox
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="main-container">
+    <!-- Active Challenge Banner (shown when a challenge is active) -->
+    <section id="active-challenge-banner" class="challenge-banner hidden" aria-live="polite">
+      <div class="challenge-banner-content">
+        <div class="challenge-banner-meta">
+          <span class="challenge-tag" id="banner-challenge-level">Challenge 1</span>
+          <strong id="banner-challenge-title">Make script executable</strong>
+        </div>
+        <p id="banner-challenge-desc"></p>
+        <p id="banner-challenge-feedback" class="challenge-feedback hidden"></p>
+      </div>
+      <div class="challenge-banner-actions">
+        <button id="btn-banner-hint" class="btn btn-ghost btn-sm">Show Hint</button>
+        <button id="btn-banner-check" class="btn btn-primary btn-sm">Check Solution</button>
+        <button id="btn-banner-close" class="btn btn-ghost btn-sm" aria-label="Close challenge banner">✕</button>
+      </div>
+    </section>
+
+    <!-- TAB 1: SANDBOX LAB -->
+    <section id="panel-lab" class="tab-panel active" role="tabpanel" aria-labelledby="tab-lab">
+      <div class="lab-grid">
+        <!-- Left Column: Visual Permission Calculator -->
+        <div class="panel-card">
+          <div class="card-header">
+            <div>
+              <h2>Visual Permission Matrix</h2>
+              <p class="card-desc">Toggle bits or edit octal/symbolic values to inspect permissions.</p>
+            </div>
+            <div class="file-type-toggle" role="group" aria-label="Entry type">
+              <button id="type-file" class="type-btn active" data-type="-">File (<code>-</code>)</button>
+              <button id="type-dir" class="type-btn" data-type="d">Directory (<code>d</code>)</button>
+            </div>
+          </div>
+
+          <!-- Selected target indicator -->
+          <div class="target-bar">
+            <label for="calc-target-select">Target in <code>~/sandbox</code>:</label>
+            <select id="calc-target-select" class="select-input"></select>
+            <button id="btn-apply-to-fs" class="btn btn-secondary btn-sm" title="Apply matrix permissions to selected file in terminal">
+              Apply to File
+            </button>
+          </div>
+
+          <!-- Permission Bits Grid -->
+          <div class="matrix-wrapper">
+            <table class="perm-table" aria-label="Permission bits matrix">
+              <thead>
+                <tr>
+                  <th>Scope</th>
+                  <th>Read (<code>r</code> / 4)</th>
+                  <th>Write (<code>w</code> / 2)</th>
+                  <th>Execute (<code>x</code> / 1)</th>
+                  <th>Digit</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="scope-cell">
+                    <strong>Owner</strong> <code>u</code>
+                  </td>
+                  <td><label class="bit-toggle"><input type="checkbox" data-scope="u" data-bit="4" id="bit-ur" /><span>r</span></label></td>
+                  <td><label class="bit-toggle"><input type="checkbox" data-scope="u" data-bit="2" id="bit-uw" /><span>w</span></label></td>
+                  <td><label class="bit-toggle"><input type="checkbox" data-scope="u" data-bit="1" id="bit-ux" /><span>x</span></label></td>
+                  <td class="digit-cell" id="digit-u">7</td>
+                </tr>
+                <tr>
+                  <td class="scope-cell">
+                    <strong>Group</strong> <code>g</code>
+                  </td>
+                  <td><label class="bit-toggle"><input type="checkbox" data-scope="g" data-bit="4" id="bit-gr" /><span>r</span></label></td>
+                  <td><label class="bit-toggle"><input type="checkbox" data-scope="g" data-bit="2" id="bit-gw" /><span>w</span></label></td>
+                  <td><label class="bit-toggle"><input type="checkbox" data-scope="g" data-bit="1" id="bit-gx" /><span>x</span></label></td>
+                  <td class="digit-cell" id="digit-g">5</td>
+                </tr>
+                <tr>
+                  <td class="scope-cell">
+                    <strong>Others</strong> <code>o</code>
+                  </td>
+                  <td><label class="bit-toggle"><input type="checkbox" data-scope="o" data-bit="4" id="bit-or" /><span>r</span></label></td>
+                  <td><label class="bit-toggle"><input type="checkbox" data-scope="o" data-bit="2" id="bit-ow" /><span>w</span></label></td>
+                  <td><label class="bit-toggle"><input type="checkbox" data-scope="o" data-bit="1" id="bit-ox" /><span>x</span></label></td>
+                  <td class="digit-cell" id="digit-o">5</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Special Permissions Row -->
+          <div class="special-bits-box">
+            <div class="special-header">
+              <span class="special-title">Special Permissions</span>
+              <span class="digit-pill" id="digit-special">0</span>
+            </div>
+            <div class="special-toggles">
+              <label class="special-toggle" title="Set User ID (4): runs executable as file owner">
+                <input type="checkbox" data-scope="s" data-bit="4" id="bit-suid" />
+                <span>SUID (<code>4</code> / <code>u+s</code>)</span>
+              </label>
+              <label class="special-toggle" title="Set Group ID (2): runs as group or inherits directory group">
+                <input type="checkbox" data-scope="s" data-bit="2" id="bit-sgid" />
+                <span>SGID (<code>2</code> / <code>g+s</code>)</span>
+              </label>
+              <label class="special-toggle" title="Sticky Bit (1): only owner/root can delete files inside directory">
+                <input type="checkbox" data-scope="s" data-bit="1" id="bit-sticky" />
+                <span>Sticky (<code>1</code> / <code>+t</code>)</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Live Outputs -->
+          <div class="readout-grid">
+            <div class="readout-box">
+              <label for="octal-input">Octal Mode</label>
+              <input
+                id="octal-input"
+                type="text"
+                class="mono-input"
+                maxlength="4"
+                value="0755"
+                spellcheck="false"
+                aria-label="Octal permission mode"
+              />
+            </div>
+            <div class="readout-box">
+              <span class="readout-label">Symbolic String</span>
+              <code id="symbolic-output" class="mono-value">-rwxr-xr-x</code>
+            </div>
+            <div class="readout-box readout-wide">
+              <span class="readout-label">Equivalent <code>chmod</code> Command</span>
+              <div class="copy-row">
+                <code id="chmod-cmd-output" class="mono-value">chmod 755 deploy.sh</code>
+                <button id="btn-copy-chmod" class="btn btn-ghost btn-xs" title="Copy command">Copy</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- ls -l Preview -->
+          <div class="ls-preview-box">
+            <span class="readout-label">Simulated <code>ls -l</code> Output</span>
+            <pre id="ls-preview-line" class="ls-line">-rwxr-xr-x 1 bharath devs 1024 Dec 25 10:00 deploy.sh</pre>
+          </div>
+
+          <!-- Plain English Explanation -->
+          <div class="explanation-box">
+            <h3>What this means</h3>
+            <ul id="perm-explanation-list" class="explanation-list"></ul>
+          </div>
+
+          <!-- Quick Presets -->
+          <div class="presets-bar">
+            <span class="presets-label">Presets:</span>
+            <button class="preset-btn" data-mode="0644" data-type="-">644 (File)</button>
+            <button class="preset-btn" data-mode="0755" data-type="-">755 (Exec)</button>
+            <button class="preset-btn" data-mode="0600" data-type="-">600 (Private Key)</button>
+            <button class="preset-btn" data-mode="4755" data-type="-">4755 (SUID)</button>
+            <button class="preset-btn" data-mode="2775" data-type="d">2775 (SGID Dir)</button>
+            <button class="preset-btn" data-mode="1777" data-type="d">1777 (Sticky Dir)</button>
+          </div>
+        </div>
+
+        <!-- Right Column: Interactive Linux Terminal + Virtual FS -->
+        <div class="right-column">
+          <div class="panel-card terminal-card">
+            <div class="card-header terminal-header">
+              <div class="terminal-title">
+                <span class="status-dot" aria-hidden="true"></span>
+                <h2>Simulated Linux Shell</h2>
+              </div>
+              <div class="terminal-meta">
+                <span>user: <code id="term-user">bharath</code></span>
+                <span>umask: <code id="term-umask">0022</code></span>
+                <button id="btn-clear-term" class="btn btn-ghost btn-xs">Clear</button>
+              </div>
+            </div>
+
+            <div id="terminal-output" class="terminal-output" role="log" aria-live="polite"></div>
+
+            <form id="terminal-form" class="terminal-input-row" autocomplete="off">
+              <label for="terminal-input" class="terminal-prompt" id="terminal-prompt-label">bharath@sandbox:~/sandbox$</label>
+              <input
+                id="terminal-input"
+                type="text"
+                class="terminal-input"
+                placeholder="Try: ls -l, chmod 755 deploy.sh, umask 027, help"
+                spellcheck="false"
+                autocapitalize="off"
+              />
+            </form>
+            <div class="terminal-hints">
+              <span>Quick commands:</span>
+              <button type="button" class="cmd-chip" data-cmd="ls -l">ls -l</button>
+              <button type="button" class="cmd-chip" data-cmd="chmod +x deploy.sh">chmod +x deploy.sh</button>
+              <button type="button" class="cmd-chip" data-cmd="stat secrets.key">stat secrets.key</button>
+              <button type="button" class="cmd-chip" data-cmd="./deploy.sh">./deploy.sh</button>
+              <button type="button" class="cmd-chip" data-cmd="umask 027">umask 027</button>
+              <button type="button" class="cmd-chip" data-cmd="help">help</button>
+            </div>
+          </div>
+
+          <!-- Virtual Filesystem Inspector -->
+          <div class="panel-card fs-card">
+            <div class="card-header">
+              <div>
+                <h2>Sandbox Filesystem (<code>~/sandbox</code>)</h2>
+                <p class="card-desc">Click any entry to inspect or edit it in the Permission Matrix.</p>
+              </div>
+            </div>
+            <div id="fs-list" class="fs-list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: CHALLENGES -->
+    <section id="panel-challenges" class="tab-panel" role="tabpanel" aria-labelledby="tab-challenges">
+      <div class="panel-card">
+        <div class="card-header">
+          <div>
+            <h2>Guided Linux Permission Challenges</h2>
+            <p class="card-desc">Practice real-world scenarios in the simulated terminal, then check your solution.</p>
+          </div>
+          <div class="progress-summary">
+            <span id="challenges-progress-text">0 of 8 completed</span>
+          </div>
+        </div>
+        <div id="challenges-grid" class="challenges-grid"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: CHEAT SHEET -->
+    <section id="panel-reference" class="tab-panel" role="tabpanel" aria-labelledby="tab-reference">
+      <div class="reference-grid">
+        <article class="panel-card">
+          <h2>Octal Permission Reference</h2>
+          <p class="card-desc">Each digit is the sum of Read (4), Write (2), and Execute (1).</p>
+          <table class="ref-table">
+            <thead>
+              <tr><th>Octal</th><th>Binary</th><th>Symbolic</th><th>Meaning</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>0</code></td><td><code>000</code></td><td><code>---</code></td><td>No permissions</td></tr>
+              <tr><td><code>1</code></td><td><code>001</code></td><td><code>--x</code></td><td>Execute / Enter directory</td></tr>
+              <tr><td><code>2</code></td><td><code>010</code></td><td><code>-w-</code></td><td>Write only</td></tr>
+              <tr><td><code>3</code></td><td><code>011</code></td><td><code>-wx</code></td><td>Write + Execute</td></tr>
+              <tr><td><code>4</code></td><td><code>100</code></td><td><code>r--</code></td><td>Read only</td></tr>
+              <tr><td><code>5</code></td><td><code>101</code></td><td><code>r-x</code></td><td>Read + Execute</td></tr>
+              <tr><td><code>6</code></td><td><code>110</code></td><td><code>rw-</code></td><td>Read + Write</td></tr>
+              <tr><td><code>7</code></td><td><code>111</code></td><td><code>rwx</code></td><td>Read + Write + Execute</td></tr>
+            </tbody>
+          </table>
+        </article>
+
+        <article class="panel-card">
+          <h2>Special Bits &amp; Symbolic Syntax</h2>
+          <ul class="ref-list">
+            <li>
+              <strong>SUID (<code>4</code> / <code>u+s</code>)</strong>: Executable runs with the file owner's privileges (shown as <code>s</code> or <code>S</code> in owner execute slot).
+            </li>
+            <li>
+              <strong>SGID (<code>2</code> / <code>g+s</code>)</strong>: Executable runs with group privileges; on a directory, new files inherit the directory's group.
+            </li>
+            <li>
+              <strong>Sticky Bit (<code>1</code> / <code>+t</code>)</strong>: On a shared directory (like <code>/tmp</code>, <code>1777</code>), users can only delete/rename their own files.
+            </li>
+            <li>
+              <strong>Symbolic <code>chmod</code></strong>: Combine who (<code>u</code>, <code>g</code>, <code>o</code>, <code>a</code>), operator (<code>+</code>, <code>-</code>, <code>=</code>), and permissions (<code>r</code>, <code>w</code>, <code>x</code>, <code>s</code>, <code>t</code>). Example: <code>chmod u+rwx,go-w file</code>.
+            </li>
+            <li>
+              <strong><code>umask</code></strong>: Subtracts default permissions from <code>666</code> (files) and <code>777</code> (directories). With <code>umask 022</code>, new files are <code>644</code> and directories are <code>755</code>.
+            </li>
+          </ul>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>
+      Built for learning Linux file permissions &bull;
+      <a href="https://github.com/bharath-dev7/Sandbox" target="_blank" rel="noopener noreferrer">bharath-dev7/Sandbox</a>
+    </p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
